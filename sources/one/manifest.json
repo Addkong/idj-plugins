@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "id": "com.opencode.one",
+  "name": "One",
+  "version": "1.0.0",
+  "author": {
+    "name": "my-name-is-alan",
+    "contact": "https://github.com/my-name-is-alan/idj-plugins"
+  },
+  "type": "video",
+  "adult": true,
+  "minAppVersion": "1.6.50",
+  "entry": "main.js",
+  "permissions": {
+    "http": [
+      "api-uat.61b7cb.com",
+      "api.jrajocwx.com",
+      "api.6ca2c98.com",
+      "api.pkuxyz.com",
+      "api.988068b.com",
+      "api.a94e15d.com",
+      "api.b33762e.com",
+      "8r57s992801jp.gdliren123.com",
+      "jmt0211.hynybzh.com",
+      "img-uat.61b7cb.com",
+      "img2-uat.61b7cb.com",
+      "*.gdliren123.com",
+      "*.zzxhsdsiss.com",
+      "*.youguancm.com",
+      "*.bx7qxb.com",
+      "*.mfpt8g.com",
+      "*.hztpyzp.com"
+    ]
+  },
+  "capabilities": [
+    "home",
+    "category",
+    "search",
+    "detail",
+    "play"
+  ],
+  "description": "One（iOS App 协议逆向）：每日推荐与搜索分类，图文详情，HLS 加密播放（播放列表 ECB 解密 + 分段 ECB 解密声明）。",
+  "update": {
+    "url": "https://my-name-is-alan.github.io/idj-plugins/packages/one.idjplugin"
+  },
+  "integrity": {
+    "files": {
+      "main.js": "sha256-i7OKC9uLH5vAOa68s8isp3KiZXUQhFUgj3Spd87kEdA="
+    }
+  }
+}
