@@ -1,0 +1,60 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.opencode.1024videos",
+    "name": "1024视频",
+    "version": "1.0.0",
+    "author": {
+      "name": "my-name-is-alan",
+      "contact": "https://github.com/my-name-is-alan/idj-plugins"
+    },
+    "type": "video",
+    "adult": true,
+    "minAppVersion": "1.6.50",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "1024videos.xyz",
+        "*.1024videos.xyz",
+        "v2.cdn199.com",
+        "v2.kekecdn.net",
+        "v2.luchu.org",
+        "v2.madou.ws",
+        "v2.papapa.biz",
+        "v2.xiaoshuo.info",
+        "v2.xiaoshuo.la",
+        "*.uameta.ai",
+        "*.losers.app",
+        "*.fuck.domains",
+        "*.helloye.com",
+        "*.family4k.com",
+        "*.365novel.com",
+        "*.pppsuccess.com",
+        "*.kekecdn.com",
+        "*.pandashop.one",
+        "*.mshop.one",
+        "*.membershop.one",
+        "*.xiaoxx.com"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "description": "1024视频：站长推荐、国产自拍/制片厂、日本AV 等分类与图文帖，搜索与 HLS 播放（VIP 已绕过）。",
+    "update": {
+      "url": "https://my-name-is-alan.github.io/idj-plugins/packages/1024videos.idjplugin"
+    },
+    "integrity": {
+      "files": {
+        "main.js": "sha256-lTDCWz3D/hWpSDIawEMHuSeGy/jBazURmTBx7zvjJr8="
+      }
+    }
+  },
+  "files": {
+    "main.js": "/**\n * 1024视频（1024videos.xyz）— idj1 视频插件。\n * 站点为 Angular SPA + 加密 JSON API：POST https://v2.<host>/js，\n * 信封 {deviceInfo,app,isStandalone,theLink,uuid,url,version,...}，\n * 响应 {r} 为 base64（AES-256-CBC，OpenSSL \"Salted__\" + EVP_BytesToKey/MD5 链，口令 xxx）或明文 JSON。\n * VIP 绕过：伪造 CapacitorStorage.SevenVideoUser（future activeUntil），请求带 Authorization: Bearer faketoken。\n */\n\nconst SITE = 'https://1024videos.xyz';\nconst UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';\nconst API_HOSTS = ['v2.cdn199.com', 'v2.kekecdn.net', 'v2.luchu.org', 'v2.madou.ws', 'v2.papapa.biz', 'v2.xiaoshuo.info', 'v2.xiaoshuo.la'];\nconst VIDEO_PAGE_SIZE = 8;\nconst POST_PAGE_SIZE = 24;\nconst SEARCH_PAGE_SIZE = 24;\nconst MAX_BLOCKS = 80;\nconst MAX_DESC = 12000;\n\nconst VIDEO_CATEGORIES = [\n  { id: 'home_high_8', name: '站长推荐', isHome: true },\n  { id: 'home_hot_8', name: '国产自拍' },\n  { id: 'home_vip_8', name: '国产制片厂' },\n  { id: 'home_swag_8', name: '台灣SWAG全集' },\n  { id: 'home_banana_8', name: '奶工作室' },\n  { id: 'home_japan_8', name: '日本AV' },\n  { id: 'home_pissvids_8', name: '欧美(VIP)' },\n  { id: 'home_torture_8', name: '重口系列' }\n];\n\nconst POST_CATEGORIES = [\n  { id: 'post_all', name: '最新发帖', cat: 'all' },\n  { id: 'post_self', name: '自拍达人', cat: '自拍达人' },\n  { id: 'post_ori', name: '原创自拍区', cat: '原创自拍区' },\n  { id: 'post_wife', name: '我爱我妻', cat: '我爱我妻' },\n  { id: 'post_sex', name: '性趣闲谈', cat: '性趣闲谈' },\n  { id: 'post_health', name: '两性健康', cat: '两性健康' },\n  { id: 'post_overseas', name: '海外专区', cat: '海外专区' }\n];\n\nlet apiHostIdx = 0;\n\n/** base64 → hex；\"Salted__\" 头则走 EVP_BytesToKey(MD5×3) + AES-256-CBC 解密，否则明文 JSON。 */\nfunction decrypt(r) {\n  const hex = host.codec.convert(r, 'base64', 'hex');\n  if (hex.slice(0, 16) !== '53616c7465645f5f') return JSON.parse(host.codec.convert(hex, 'hex', 'utf8'));\n  const salt = hex.slice(16, 32);\n  const px = host.codec.hexEncode('xxx');\n  const d1 = host.crypto.md5(px + salt, { in: 'hex', out: 'hex' });\n  const d2 = host.crypto.md5(d1 + px + salt, { in: 'hex', out: 'hex' });\n  const d3 = host.crypto.md5(d2 + px + salt, { in: 'hex', out: 'hex' });\n  const json = host.crypto.aes({\n    op: 'decrypt', mode: 'cbc',\n    key: d1 + d2, keyEncoding: 'hex',\n    iv: d3, ivEncoding: 'hex',\n    data: hex.slice(32), in: 'hex', out: 'utf8'\n  });\n  return JSON.parse(json);\n}\n\n/** POST 加密 API；7 个接口主机逐个回退，成功后缓存可用主机；全部主机被拦 → E_BLOCKED。 */\nasync function call(route, extra) {\n  const body = JSON.stringify(Object.assign({\n    deviceInfo: {}, app: '1024videos.xyz', isStandalone: false, theLink: 'novaluenull',\n    uuid: 'U' + Date.now(), url: route, version: '260901'\n  }, extra || {}));\n  let last = null;\n  let blockedCount = 0;\n  for (let i = 0; i < API_HOSTS.length; i++) {\n    const idx = (apiHostIdx + i) % API_HOSTS.length;\n    try {\n      const res = await host.http.request({\n        url: 'https://' + API_HOSTS[idx] + '/js',\n        method: 'POST',\n        headers: {\n          'Content-Type': 'application/json',\n          'Authorization': 'Bearer faketoken',\n          'Origin': SITE,\n          'Referer': SITE + '/',\n          'User-Agent': UA,\n          'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.7'\n        },\n        body,\n        timeout: 20000\n      });\n      if (res.status === 403 && String(res.body || '').indexOf('\"blocked\"') !== -1) {\n        blockedCount++;\n        continue;\n      }\n      if (res.status !== 200) {\n        last = host.error('E_HTTP', API_HOSTS[idx] + ' 返回 HTTP ' + res.status);\n        continue;\n      }\n      let j;\n      try { j = JSON.parse(res.body); } catch (e) { throw host.error('E_PARSE', API_HOSTS[idx] + ' 响应不是 JSON'); }\n      apiHostIdx = idx;\n      return j && typeof j.r === 'string' ? decrypt(j.r) : j;\n    } catch (e) {\n      last = e;\n    }\n  }\n  if (blockedCount === API_HOSTS.length) {\n    throw host.error('E_BLOCKED', '当前节点所有接口主机对数据路由返回 blocked，请更换节点后重试（判定：POST /js 返回 200=可用，403 blocked=被封）');\n  }\n  throw last || host.error('E_NETWORK', '接口主机全部不可用');\n}\n\nfunction videoItem(v) {\n  const id = String(v.id || v.vId || '').trim();\n  const title = String(v.title || '').trim();\n  if (!id || !title) return null;\n  const covers = Array.isArray(v.thumbnails) && v.thumbnails.length ? v.thumbnails : (Array.isArray(v.thumbNails) ? v.thumbNails : []);\n  const it = { id, title };\n  if (covers.length && /^https?:\\/\\//.test(covers[0])) it.cover = covers[0];\n  if (v.durationStr) it.remarks = String(v.durationStr);\n  return it;\n}\n\nfunction postItem(p) {\n  const id = String(p.id || '').trim();\n  const title = String(p.title || '').trim();\n  if (!id || !title) return null;\n  const it = { id: 'post_' + id, title };\n  if (p.category) it.remarks = String(p.category);\n  return it;\n}\n\nasync function listVideos(type, page) {\n  const arr = await call('/sevenVideos?page=' + page + '&type=' + encodeURIComponent(type));\n  if (!Array.isArray(arr)) throw host.error('E_PARSE', '视频列表不是数组');\n  return arr.map(videoItem).filter(Boolean);\n}\n\nasync function listPosts(cat, page) {\n  const arr = await call('/sevenVideoPosts?page=' + page + '&category=' + encodeURIComponent(cat) + '&dataType=');\n  if (!Array.isArray(arr)) throw host.error('E_PARSE', '帖子列表不是数组');\n  return arr.map(postItem).filter(Boolean);\n}\n\nfunction videoDetail(d) {\n  const title = String(d.title || '').trim();\n  if (!title) throw host.error('E_PARSE', '视频详情缺少标题');\n  const covers = Array.isArray(d.thumbnails) ? d.thumbnails : [];\n  const urls = Array.isArray(d.m3u8s) && d.m3u8s.length ? d.m3u8s : (d.m3u8 ? [d.m3u8] : []);\n  const out = {\n    title,\n    desc: String(d.keywords_gem || d.tags || '').slice(0, MAX_DESC),\n    lines: urls.map((u, i) => ({\n      name: '线路' + (i + 1),\n      episodes: [{ id: String(i), name: '正片' }]\n    }))\n  };\n  if (covers.length && /^https?:\\/\\//.test(covers[0])) out.cover = covers[0];\n  if (!out.lines.length) throw host.error('E_NOT_FOUND', '该视频暂无播放源');\n  return out;\n}\n\nfunction postDetail(p) {\n  const title = String(p.title || '').trim();\n  if (!title) throw host.error('E_PARSE', '帖子详情缺少标题');\n  const images = Array.isArray(p.images) ? p.images.filter(u => /^https:\\/\\//.test(u)) : [];\n  const out = {\n    title,\n    desc: String(p.content || '').slice(0, MAX_DESC),\n    blocks: images.slice(0, MAX_BLOCKS).map(u => ({ type: 'image', url: u }))\n  };\n  if (images.length) out.cover = images[0];\n  return out;\n}\n\nexport default {\n  async home() {\n    const categories = VIDEO_CATEGORIES.concat(POST_CATEGORIES).map(c => {\n      const o = { id: c.id, name: c.name };\n      if (c.isHome) o.isHome = true;\n      return o;\n    });\n    const items = await listVideos('home_high_8', 1);\n    return { categories, items };\n  },\n\n  async category(ctx) {\n    const id = String((ctx && ctx.id) || '');\n    const page = Math.max(1, parseInt(ctx && ctx.page, 10) || 1);\n    const v = VIDEO_CATEGORIES.find(c => c.id === id);\n    if (v) {\n      const items = await listVideos(v.id, page);\n      return { items, page, hasMore: items.length >= VIDEO_PAGE_SIZE };\n    }\n    const p = POST_CATEGORIES.find(c => c.id === id);\n    if (p) {\n      const items = await listPosts(p.cat, page);\n      return { items, page, hasMore: items.length >= POST_PAGE_SIZE };\n    }\n    throw host.error('E_NOT_FOUND', '未知分类：' + id);\n  },\n\n  async search(ctx) {\n    const keyword = String((ctx && ctx.keyword) || '').trim();\n    if (!keyword) throw host.error('E_PARSE', '搜索关键词为空');\n    const page = Math.max(1, parseInt(ctx && ctx.page, 10) || 1);\n    const arr = await call('/searchSevenVideos', {\n      page, keywords: keyword,\n      filterCategory: 'all', filterTimeInDays: 'all', filterViews: 'all', filterDurationInMins: 'all',\n      sortBy: 'time', keywordLogic: 'or'\n    });\n    if (!Array.isArray(arr)) throw host.error('E_PARSE', '搜索结果不是数组');\n    const items = arr.map(videoItem).filter(Boolean);\n    return { items, page, hasMore: items.length >= SEARCH_PAGE_SIZE };\n  },\n\n  async detail(ctx) {\n    const id = String((ctx && ctx.id) || '');\n    if (!id) throw host.error('E_PARSE', '详情 id 为空');\n    const post = /^post_(\\d+)$/.exec(id);\n    if (post) {\n      const d = await call('/sevenVideoPost/' + post[1]);\n      if (!d || typeof d !== 'object') throw host.error('E_NOT_FOUND', '帖子不存在：' + id);\n      return postDetail(d);\n    }\n    const d = await call('/sevenVideos/' + encodeURIComponent(id));\n    if (!d || typeof d !== 'object') throw host.error('E_NOT_FOUND', '视频不存在：' + id);\n    return videoDetail(d);\n  },\n\n  async play(ctx) {\n    const id = String((ctx && ctx.id) || '');\n    if (!id) throw host.error('E_PARSE', '播放 id 为空');\n    if (/^post_/.test(id)) throw host.error('E_UNSUPPORTED', '图文帖子没有播放源');\n    // 播放时重取详情：m3u8s[0] 可能带过期签名 token（tm.losers.app）。\n    const d = await call('/sevenVideos/' + encodeURIComponent(id));\n    if (!d || typeof d !== 'object') throw host.error('E_NOT_FOUND', '视频不存在：' + id);\n    const urls = Array.isArray(d.m3u8s) && d.m3u8s.length ? d.m3u8s : (d.m3u8 ? [d.m3u8] : []);\n    if (!urls.length) throw host.error('E_NOT_FOUND', '该视频暂无播放源');\n    let idx = 0;\n    const line = String((ctx && ctx.line) || '');\n    if (/^\\d+$/.test(line)) idx = parseInt(line, 10);\n    else if (/^线路(\\d+)$/.test(line)) idx = parseInt(RegExp.$1, 10) - 1;\n    if (!(idx >= 0 && idx < urls.length)) idx = 0;\n    return {\n      streams: [{\n        name: '线路' + (idx + 1),\n        url: urls[idx],\n        format: 'hls',\n        headers: { Origin: SITE, Referer: SITE + '/', 'User-Agent': UA }\n      }]\n    };\n  }\n};"
+  }
+}

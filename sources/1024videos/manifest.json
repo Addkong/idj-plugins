@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "id": "com.opencode.1024videos",
+  "name": "1024视频",
+  "version": "1.0.0",
+  "author": {
+    "name": "my-name-is-alan",
+    "contact": "https://github.com/my-name-is-alan/idj-plugins"
+  },
+  "type": "video",
+  "adult": true,
+  "minAppVersion": "1.6.50",
+  "entry": "main.js",
+  "permissions": {
+    "http": [
+      "1024videos.xyz",
+      "*.1024videos.xyz",
+      "v2.cdn199.com",
+      "v2.kekecdn.net",
+      "v2.luchu.org",
+      "v2.madou.ws",
+      "v2.papapa.biz",
+      "v2.xiaoshuo.info",
+      "v2.xiaoshuo.la",
+      "*.uameta.ai",
+      "*.losers.app",
+      "*.fuck.domains",
+      "*.helloye.com",
+      "*.family4k.com",
+      "*.365novel.com",
+      "*.pppsuccess.com",
+      "*.kekecdn.com",
+      "*.pandashop.one",
+      "*.mshop.one",
+      "*.membershop.one",
+      "*.xiaoxx.com"
+    ]
+  },
+  "capabilities": [
+    "home",
+    "category",
+    "search",
+    "detail",
+    "play"
+  ],
+  "description": "1024视频：站长推荐、国产自拍/制片厂、日本AV 等分类与图文帖，搜索与 HLS 播放（VIP 已绕过）。",
+  "update": {
+    "url": "https://my-name-is-alan.github.io/idj-plugins/packages/1024videos.idjplugin"
+  },
+  "integrity": {
+    "files": {
+      "main.js": "sha256-lTDCWz3D/hWpSDIawEMHuSeGy/jBazURmTBx7zvjJr8="
+    }
+  }
+}
